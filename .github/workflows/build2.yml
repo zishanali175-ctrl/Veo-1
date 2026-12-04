@@ -1,0 +1,36 @@
+name: Build ProCut APK v2
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: unzip -q "$(ls *.zip | head -1)" -d work
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Prepare Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" || true
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.13
+      - name: Build debug APK
+        working-directory: work/ProCutStudio
+        run: gradle :app:assembleDebug --stacktrace 2>&1 | tee "$GITHUB_WORKSPACE/build-app.log"; exit ${PIPESTATUS[0]}
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ProCutStudio-debug-apk
+          path: work/ProCutStudio/app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-app-log
+          path: build-app.log
